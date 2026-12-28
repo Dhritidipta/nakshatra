@@ -1,0 +1,16 @@
+{
+  "name": "nakshatra",
+  "version": "1.0.0",
+  "description": "Charts a Git repository as a night sky, in the browser, without uploading it.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
