@@ -16,6 +16,8 @@ export function createChartView(canvas, { onPick, onHover, onReplayEnd }) {
   let queued = false;
   let replayStart = null;
   let drag = null;
+  let pinch = null;
+  const fingers = new Map();
 
   /** The chart is a square centred in whatever space the page gives it. */
   function square() {
@@ -89,6 +91,8 @@ export function createChartView(canvas, { onPick, onHover, onReplayEnd }) {
     const limit = square().size * 0.4 * (1 - 1 / next.zoom);
     const clamp = (value) => Math.max(-limit, Math.min(limit, value));
     view = { zoom: next.zoom, x: clamp(next.x), y: clamp(next.y) };
+    // Until it is zoomed in, a finger on the chart should still scroll the page.
+    canvas.style.touchAction = view.zoom > MIN_ZOOM ? 'none' : '';
     redraw();
   }
 
@@ -96,12 +100,48 @@ export function createChartView(canvas, { onPick, onHover, onReplayEnd }) {
     event.preventDefault();
     zoomAt(position(event), Math.exp(-event.deltaY * 0.0015));
   }, { passive: false });
+
+  /** Where two fingers are: the point between them and how far apart they are. */
+  function gripOf([a, b]) {
+    return { middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, spread: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+  }
+
+  function pinchTo(grip) {
+    zoomAt(grip.middle, grip.spread / pinch.spread);
+    moveTo({
+      zoom: view.zoom,
+      x: view.x + (grip.middle.x - pinch.middle.x) / view.zoom,
+      y: view.y + (grip.middle.y - pinch.middle.y) / view.zoom,
+    });
+    pinch = grip;
+  }
+
+  function lift(event) {
+    fingers.delete(event.pointerId);
+    pinch = null;
+    drag = null;
+    canvas.classList.remove('dragging');
+  }
+
   canvas.addEventListener('pointerdown', (event) => {
+    fingers.set(event.pointerId, position(event));
+    if (fingers.size === 2) {
+      pinch = gripOf([...fingers.values()]);
+      drag = null;
+      onHover(null, event);
+      return;
+    }
+    if (fingers.size > 2) return;
     drag = { start: position(event), from: view, moved: false };
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove', (event) => {
     const point = position(event);
+    if (fingers.has(event.pointerId)) fingers.set(event.pointerId, point);
+    if (pinch) {
+      if (fingers.size === 2) pinchTo(gripOf([...fingers.values()]));
+      return;
+    }
     if (drag) {
       const [dx, dy] = [point.x - drag.start.x, point.y - drag.start.y];
       drag.moved ||= Math.hypot(dx, dy) > 4;
@@ -112,12 +152,15 @@ export function createChartView(canvas, { onPick, onHover, onReplayEnd }) {
     canvas.classList.toggle('on-star', Boolean(star));
     onHover(star?.file ?? null, event);
   });
-  canvas.addEventListener('pointerup', () => {
+  canvas.addEventListener('pointerup', (event) => {
     if (drag && !drag.moved) onPick(starNear(drag.start)?.file ?? null);
-    drag = null;
-    canvas.classList.remove('dragging');
+    lift(event);
   });
-  canvas.addEventListener('pointercancel', () => { drag = null; });
+  canvas.addEventListener('pointercancel', lift);
+  // Otherwise the browser may take a pinch for a scroll and cancel it.
+  canvas.addEventListener('touchmove', (event) => {
+    if (event.touches.length > 1) event.preventDefault();
+  }, { passive: false });
   canvas.addEventListener('pointerleave', (event) => onHover(null, event));
   canvas.addEventListener('dblclick', () => moveTo({ zoom: 1, x: 0, y: 0 }));
   new ResizeObserver(redraw).observe(canvas);

@@ -15,12 +15,16 @@ Open `nakshatra.html` in a browser and choose **Open a repository**. You can als
 choose the folder where you keep all your projects and pick from the list.
 
 There is nothing to install, not even Git. The page reads the `.git` folder
-itself, and nothing leaves your computer. Chrome and Edge are quickest, because
+itself, and nothing leaves your device. Chrome and Edge are quickest, because
 they read only the files they need. Other browsers list the whole folder first.
+
+On a phone, choose **Open a zip** and give it a zip of a repository, or of a
+folder with several. The `.git` folder has to be in it, so GitHub's "Download
+ZIP" won't do. On a computer you can also drop a folder or a zip on the page.
 
 - **Replay history** runs the project from its first commit to its last.
 - **Save poster** makes a 2400 × 3000 image to print or share.
-- Scroll to zoom, drag to move, double-click to reset, click a star for details.
+- Scroll or pinch to zoom, drag to move, double-click to reset, click a star for details.
 
 ## What it points out
 
@@ -40,6 +44,7 @@ files are ignored, because a reformat says nothing about coupling.
 
 | Part | Does |
 |---|---|
+| `src/zip.js` | Reads zip files, one entry at a time |
 | `src/git/inflate.js` | Decompresses zlib data, synchronously |
 | `src/git/pack.js` | Reads packfiles: index lookup, deltas, delta chains |
 | `src/git/repository.js` | Walks the history and compares trees, skipping equal ones |

@@ -1,6 +1,7 @@
-// Two ways to read a folder in the browser, behind one small interface:
+// Three ways to read a folder in the browser, behind one small interface:
 //   readFile(path) -> Promise<Uint8Array | null>
 //   list(path)     -> Promise<{ name, isFolder }[]>
+import { readZip } from './zip.js';
 
 /** Chrome and Edge: reads files one by one, only when asked. */
 export function fromHandle(handle) {
@@ -40,31 +41,38 @@ function ignoreMissing(error) {
   throw error;
 }
 
-/** Every other browser: a folder input hands over the whole list of files at once. */
+/** Browsers without that: a folder input hands over the whole list of files at once. */
 export function fromFileList(files) {
-  const byPath = new Map();
+  const readers = new Map();
   let name = '';
   for (const file of files) {
     const [top, ...rest] = file.webkitRelativePath.split('/');
     name = top;
-    byPath.set(rest.join('/'), file);
+    readers.set(rest.join('/'), async () => new Uint8Array(await file.arrayBuffer()));
+  }
+  return fromReaders(name, readers);
+}
+
+/** Phones, where a folder is hard to reach but a zip of it is not. */
+export async function fromZip(file) {
+  return fromReaders(file.name.replace(/\.zip$/i, ''), await readZip(file));
+}
+
+/** A folder made of a map from each file's path to a function that reads it. */
+function fromReaders(name, readers) {
+  const folders = new Map([['', new Map()]]);
+  for (const path of readers.keys()) {
+    const parts = path.split('/');
+    parts.forEach((part, depth) => {
+      const parent = parts.slice(0, depth).join('/');
+      if (!folders.has(parent)) folders.set(parent, new Map());
+      folders.get(parent).set(part, { name: part, isFolder: depth < parts.length - 1 });
+    });
   }
   return {
     name,
-    async readFile(path) {
-      const file = byPath.get(path);
-      return file ? new Uint8Array(await file.arrayBuffer()) : null;
-    },
-    async list(path) {
-      const prefix = path ? `${path}/` : '';
-      const entries = new Map();
-      for (const key of byPath.keys()) {
-        if (!key.startsWith(prefix)) continue;
-        const [head, ...rest] = key.slice(prefix.length).split('/');
-        entries.set(head, { name: head, isFolder: rest.length > 0 });
-      }
-      return [...entries.values()];
-    },
+    readFile: async (path) => readers.get(path)?.() ?? null,
+    list: async (path) => [...(folders.get(path)?.values() ?? [])],
   };
 }
 
@@ -80,6 +88,7 @@ export function within(folder, path) {
 /**
  * The repositories in a folder: the folder itself, or else its direct
  * subfolders, so that choosing the folder where you keep all your code works.
+ * A folder that only wraps another one, as zips often have, is looked through.
  */
 export async function findRepositories(folder) {
   if (await folder.readFile('.git/HEAD')) return [folder];
@@ -88,5 +97,7 @@ export async function findRepositories(folder) {
     const inner = within(folder, name);
     return (await inner.readFile('.git/HEAD')) ? inner : null;
   }));
-  return checked.filter(Boolean);
+  const found = checked.filter(Boolean);
+  if (!found.length && subfolders.length === 1) return findRepositories(within(folder, subfolders[0].name));
+  return found;
 }

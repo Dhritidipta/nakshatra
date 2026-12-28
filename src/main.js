@@ -3,7 +3,7 @@ import { layOut } from './chart/layout.js';
 import { renderPoster } from './chart/poster.js';
 import { createChartView } from './chart/view.js';
 import { findFindings } from './findings.js';
-import { findRepositories, fromFileList, fromHandle } from './folder.js';
+import { findRepositories, fromFileList, fromHandle, fromZip } from './folder.js';
 import { openRepository } from './git/repository.js';
 import { createSample } from './sample.js';
 
@@ -31,6 +31,10 @@ function make(tag, { text, ...properties } = {}, ...children) {
 const plural = (count, word) => `${count.toLocaleString('en-IN')} ${word}${count === 1 ? '' : 's'}`;
 const day = (seconds) => new Date(seconds * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
+function span({ from, to }) {
+  return day(from) === day(to) ? day(from) : `${day(from)} to ${day(to)}`;
+}
+
 function show(commits, { title, kind, note = '' }) {
   const atlas = buildAtlas(commits);
   const sky = layOut(atlas);
@@ -41,7 +45,7 @@ function show(commits, { title, kind, note = '' }) {
   });
   $('kind').textContent = kind;
   $('title').textContent = title;
-  $('summary').textContent = `${current.summary}. ${day(atlas.from)} to ${day(atlas.to)}.${note}${
+  $('summary').textContent = `${current.summary}. ${span(atlas)}.${note}${
     sky.omitted ? ` The ${sky.stars.length} busiest files are on the chart.` : ''}`;
   document.title = `${title} · Nakshatra`;
   $('search').value = '';
@@ -146,8 +150,31 @@ async function pickFolder() {
     const handle = await window.showDirectoryPicker({ id: 'repository', mode: 'read' });
     await openFolder(fromHandle(handle));
   } catch (error) {
-    if (error.name !== 'AbortError') say(error.message, { problem: true });
+    // Previews and some phones have the picker but refuse to open it.
+    if (error.name === 'SecurityError') $('fallback').click();
+    else if (error.name !== 'AbortError') say(error.message, { problem: true });
   }
+}
+
+async function openZip(file) {
+  say(`Opening ${file.name}…`);
+  try {
+    await openFolder(await fromZip(file));
+  } catch (error) {
+    say(error.message, { problem: true });
+  }
+}
+
+/** A folder or a zip dropped anywhere on the page. */
+async function openDropped(event) {
+  event.preventDefault();
+  const [item] = event.dataTransfer.items;
+  if (item?.kind !== 'file') return;
+  const file = item.getAsFile();
+  const handle = await item.getAsFileSystemHandle?.();
+  if (handle?.kind === 'directory') await openFolder(fromHandle(handle));
+  else if (/\.zip$/i.test(file?.name)) await openZip(file);
+  else say('Drop a folder or a zip file.', { problem: true });
 }
 
 async function openFolder(folder) {
@@ -157,7 +184,7 @@ async function openFolder(folder) {
   if (repositories.length === 1) {
     await chartRepository(repositories[0]);
   } else if (repositories.length === 0) {
-    say(`"${folder.name}" is not a Git repository, and neither are the folders in it. Choose the folder that contains ".git".`, { problem: true });
+    say(`"${folder.name}" is not a Git repository, and neither are the folders in it. Choose the folder that contains ".git", which can be hidden.`, { problem: true });
   } else {
     say(`Found ${repositories.length} repositories. Which one?`);
     $('choices').replaceChildren(...repositories.map((repository) => {
@@ -189,6 +216,8 @@ async function chartRepository(folder) {
       note: truncated ? ` Only the newest ${COMMIT_LIMIT.toLocaleString('en-IN')} commits are charted.` : '',
     });
     say('');
+    // On a phone the chart is above the button that was just pressed.
+    $('chart').scrollIntoView({ block: 'nearest' });
   } catch (error) {
     say(`Could not read ${folder.name}. ${error.message}`, { problem: true });
   } finally {
@@ -219,6 +248,14 @@ $('open').addEventListener('click', pickFolder);
 $('fallback').addEventListener('change', () => {
   if ($('fallback').files.length) openFolder(fromFileList($('fallback').files));
 });
+$('open-zip').addEventListener('click', () => $('zip').click());
+$('zip').addEventListener('change', () => {
+  const [file] = $('zip').files;
+  // Cleared so that choosing the same file again still counts as a change.
+  if (file) openZip(file).finally(() => { $('zip').value = ''; });
+});
+document.addEventListener('dragover', (event) => event.preventDefault());
+document.addEventListener('drop', openDropped);
 $('replay').addEventListener('click', toggleReplay);
 $('poster').addEventListener('click', savePoster);
 $('search').addEventListener('input', search);

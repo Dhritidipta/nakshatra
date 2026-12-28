@@ -55,8 +55,12 @@ function getFixedTables() {
 export function inflate(input, offset = 0, size = 0) {
   const header = (input[offset] << 8) | input[offset + 1];
   if ((input[offset] & 15) !== 8 || header % 31 !== 0) throw new Error('Not a zlib stream');
+  return inflateRaw(input, offset + 2, size);
+}
 
-  let position = offset + 2;
+/** The same without the zlib header, which is how zip files store their entries. */
+export function inflateRaw(input, offset = 0, size = 0) {
+  let position = offset;
   let bits = 0;
   let bitCount = 0;
   let output = new Uint8Array(size || 4096);

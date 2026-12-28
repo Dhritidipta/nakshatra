@@ -28,9 +28,11 @@
 
     <div class="actions">
       <button id="open" class="primary" type="button">Open a repository</button>
+      <button id="open-zip" type="button">Open a zip</button>
       <button id="replay" type="button">Replay history</button>
       <button id="poster" type="button">Save poster</button>
       <input id="fallback" type="file" webkitdirectory hidden>
+      <input id="zip" type="file" accept=".zip,application/zip" hidden>
     </div>
     <p id="status" class="status" role="status"></p>
     <div id="choices" class="choices" hidden></div>
@@ -57,7 +59,7 @@
       <summary>Busiest files as a table</summary>
       <table><thead><tr><th>File</th><th>Commits</th><th>People</th></tr></thead><tbody id="table"></tbody></table>
     </details>
-    <p class="private">Your code is read inside this page and never leaves your computer.</p>
+    <p class="private">Your code is read inside this page and never leaves your device.</p>
   </aside>
 </main>
 <!-- script -->
