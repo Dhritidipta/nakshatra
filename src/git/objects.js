@@ -43,6 +43,8 @@ export function parseTree(data) {
   while (position < data.length) {
     const space = data.indexOf(SPACE, position);
     const end = data.indexOf(0, space);
+    // Without this, a damaged tree would be read from the start again, for ever.
+    if (space < 0 || end < 0) throw new Error('This repository has a damaged folder listing.');
     const mode = decoder.decode(data.subarray(position, space));
     const name = decoder.decode(data.subarray(space + 1, end));
     entries.set(name, { id: toHex(data, end + 1), mode, isTree: mode === TREE_MODE });
