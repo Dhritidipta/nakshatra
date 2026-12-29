@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { deflateSync } from 'node:zlib';
+import { parseTree } from '../src/git/objects.js';
 import { inflate } from '../src/git/inflate.js';
 import { openRepository } from '../src/git/repository.js';
 import { createRandom } from '../src/random.js';
@@ -145,4 +146,8 @@ test('explains an empty branch', async () => {
   writeFileSync(join(root, '.git/HEAD'), 'ref: refs/heads/nothing\n');
   await assert.rejects(openRepository(diskFolder()), /"nothing" has no commits yet/);
   writeFileSync(join(root, '.git/HEAD'), head);
+});
+
+test('a damaged folder listing is reported instead of read for ever', () => {
+  assert.throws(() => parseTree(new TextEncoder().encode('100644 name without an end')), /damaged/);
 });
