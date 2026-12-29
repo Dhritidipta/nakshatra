@@ -1,6 +1,7 @@
 import { inflate } from './inflate.js';
 import { parseCommit, parseLoose, parseTree } from './objects.js';
 import { openIndex, openPack } from './pack.js';
+import { joinRenames } from './renames.js';
 
 const NO_ENTRIES = new Map();
 const MAX_CACHED_TREES = 4000;
@@ -58,6 +59,15 @@ export async function openRepository(folder) {
     trees.set(id, entries);
     if (trees.size > MAX_CACHED_TREES) trees.delete(trees.keys().next().value);
     return entries;
+  }
+
+  /** Clones made without file contents, and submodules, have nothing to read here. */
+  async function readBlob(id) {
+    try {
+      return (await read(id)).data;
+    } catch {
+      return null;
+    }
   }
 
   async function resolveHead() {
@@ -134,7 +144,8 @@ export async function openRepository(folder) {
         if (commit.parents.length < 2) {
           const [parent] = commit.parents;
           const parentTree = !parent ? '' : treeOf.get(parent) ?? parseCommit(parent, (await read(parent)).data).tree;
-          history.push({ ...commit, changes: await compareTrees(parentTree, commit.tree) });
+          const changes = await joinRenames(await compareTrees(parentTree, commit.tree), readBlob);
+          history.push({ ...commit, changes });
         }
         if (i % 20 === 0) await onProgress(i, commits.length);
       }

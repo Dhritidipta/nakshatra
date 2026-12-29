@@ -1,4 +1,4 @@
-import { nameOf } from '../atlas.js';
+import { nameOf } from '../paths.js';
 import { calendarMarks } from './calendar.js';
 
 export const INK = '#eef4f7';

@@ -30,39 +30,71 @@ const FEATURES = [
   [1, 'web/shared/dates.js', 'web/shared/currency.js', 'web/shared/icons.jsx'],
   [1, 'server/reports/daily.js', 'server/reports/export.js', 'web/admin/Reports.jsx', 'web/admin/Chart.jsx'],
 ];
+// What the invented people wrote about their invented changes, one line per row above.
+const SUBJECTS = [
+  ['Round the total once, not per dish', 'Show the delivery fee before checkout', 'Keep the order if payment fails'],
+  ['Stop two coupons on one order', 'Explain why a coupon was refused'],
+  ['Remember the last filter', 'Load dish photos as they scroll in', 'Mark spicy dishes'],
+  ['Hide dishes that have run out', 'Sort the menu by what sells'],
+  ['Give the order to the nearest free rider', 'Do not send a rider who has just signed off'],
+  ['Show the rider on the map', 'Use less battery while waiting'],
+  ['Make the pickup button bigger', 'Add a dark theme for night riders'],
+  ['Pay riders every Friday', 'Show earnings by week'],
+  ['Retry the gateway once', 'Refund to the card that paid'],
+  ['Allow more than one address', 'Ask for the flat number'],
+  ['Stay signed in for a month', 'Sign out everywhere at once'],
+  ['Fit the header on small phones', 'Trap focus inside the dialog'],
+  ['Add an index on order date', 'Store prices in paise'],
+  ['Shorten the SMS to one part', 'Send the bill by email'],
+  ['Restart one server at a time', 'Cache the images'],
+  ['Write down how to run it', 'Say who is on call'],
+  ['Update the build tools', 'Read settings from the environment'],
+  ['Show times in India time', 'Write lakhs with the right commas'],
+  ['Send the daily report at 7', 'Export the report as a sheet'],
+];
 const ABANDONED = ['server/legacy/import.js', 'server/legacy/csv.js', 'web/legacy/Banner.jsx', 'mobile/screens/Wallet.js'];
 const COMMITS = 460;
 const HOUR = 3600;
 
 export function createSample() {
   const random = createRandom(27);
-  const known = new Set();
   const commits = [];
   let day = Math.floor(Date.UTC(2026, 0, 12) / 1000);
 
-  function add(paths, kind) {
+  function add(paths, subject, isRemoval = false) {
     const person = random.weighted(PEOPLE, (p) => p.share);
     const hour = Math.floor(random.between(...person.hours));
-    const id = String(commits.length);
     commits.push({
-      id, author: person.author, email: person.email, subject: '', time: day + hour * HOUR, hour: hour % 24,
-      changes: paths.map((path) => ({
-        path, id: `${path}@${id}`, kind: kind ?? (known.has(path) ? 'modified' : 'added'),
-      })),
+      author: person.author, email: person.email, subject, time: day + hour * HOUR, hour: hour % 24, paths, isRemoval,
     });
-    for (const path of paths) known.add(path);
   }
 
   while (commits.length < COMMITS) {
     const progress = commits.length / COMMITS;
     // Later rows appear only as the project grows into them.
     const open = FEATURES.slice(0, Math.ceil(3 + progress * 1.6 * FEATURES.length));
-    const [, ...files] = random.weighted(open, ([weight]) => weight);
+    const feature = random.weighted(open, ([weight]) => weight);
+    const [, ...files] = feature;
+    const subjects = SUBJECTS[FEATURES.indexOf(feature)];
     const touched = files.filter(() => random.chance(0.6));
-    if (touched.length) add(touched);
-    if (commits.length === 30) add(ABANDONED);
-    if (commits.length === 300) add(ABANDONED, 'deleted');
+    if (touched.length) add(touched, subjects[commits.length % subjects.length]);
+    if (commits.length === 30) add(ABANDONED, 'Bring over the old import');
+    if (commits.length === 300) add(ABANDONED, 'Remove what nobody uses', true);
     if (random.chance(0.45)) day += 24 * HOUR * (random.chance(0.06) ? 9 : 1);
   }
-  return commits;
+  // Within a day the commits were made up in any order.
+  return withChanges(commits.sort((a, b) => a.time - b.time));
+}
+
+/** Gives each commit its id and changes, in the shape the reader of real repositories uses. */
+function withChanges(commits) {
+  const known = new Set();
+  return commits.map(({ paths, isRemoval, ...commit }, index) => {
+    const id = String(index);
+    const changes = paths.map((path) => ({
+      path, id: `${path}@${id}`, kind: isRemoval ? 'deleted' : known.has(path) ? 'modified' : 'added',
+    }));
+    for (const path of paths) known.add(path);
+    return { ...commit, id, changes };
+  });
 }

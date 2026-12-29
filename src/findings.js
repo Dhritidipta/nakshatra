@@ -1,7 +1,10 @@
-import { hiddenPairs, nameOf } from './atlas.js';
+import { hiddenPairs, isGenerated } from './atlas.js';
+import { nameOf } from './paths.js';
 
 const DAY = 86400;
 const MIN_COMMITS_FOR_HABITS = 20;
+/** Lists of dependencies change often without being hard to work with. */
+const DEPENDENCIES = /(^|\/)(package\.json|go\.mod|Cargo\.toml|pom\.xml|requirements[^/]*\.txt|Gemfile|composer\.json|[^/]+\.csproj)$/;
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const percent = (part, whole) => Math.round((part / whole) * 100);
@@ -22,7 +25,7 @@ export function findFindings(atlas) {
 }
 
 function brightest(atlas, alive) {
-  const [file] = [...alive].sort((a, b) => b.touches.length - a.touches.length);
+  const [file] = alive.filter((one) => !isGenerated(one) && !DEPENDENCIES.test(one.path)).sort((a, b) => b.touches.length - a.touches.length);
   if (!file || file.touches.length < 3) return null;
   const share = percent(file.touches.length, atlas.commits.length);
   return {
@@ -46,14 +49,14 @@ function boundTogether(atlas) {
 
 function oneKeeper(atlas, alive) {
   if (atlas.people.length < 2) return null;
-  const kept = alive.filter((file) => file.touches.length >= 5 && file.authors.size === 1);
+  const keeperOf = (file) => [...file.authors.keys()][0];
+  const kept = alive.filter((file) => file.touches.length >= 5 && file.authors.size === 1 && !keeperOf(file).isBot);
   if (!kept.length) return null;
-  const byPerson = Map.groupBy(kept, (file) => [...file.authors.keys()][0]);
-  const [email, files] = [...byPerson].sort((a, b) => b[1].length - a[1].length)[0];
-  const { name } = atlas.people.find((person) => person.email === email);
+  const byPerson = Map.groupBy(kept, keeperOf);
+  const [{ name }, files] = [...byPerson].sort((a, b) => b[1].length - a[1].length)[0];
   return {
     title: 'One keeper',
-    text: `Only ${name} has ever changed ${files.length === 1 ? nameOf(files[0].path) : `these ${files.length} busy files`}. Worth showing someone else around.`,
+    text: `Only ${name} ${atlas.isWhole ? 'has ever changed' : 'changed'} ${files.length === 1 ? nameOf(files[0].path) : `these ${files.length} busy files`}${atlas.isWhole ? '' : ' in this time'}. Worth showing someone else around.`,
     files,
   };
 }
