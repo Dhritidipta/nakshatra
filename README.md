@@ -3,19 +3,28 @@
 Charts a Git repository as a night sky. Every file is a star, every folder a
 constellation, and files that keep changing together are joined by lines.
 
+**[Open Nakshatra](https://dhritidipta.github.io/nakshatra/)** (it starts with a sample project)
+
 ![The sample sky: labelled constellations inside a ring of commit marks](docs/sample.jpg)
 
-It is nice to look at, but the lines are the point. A dashed line between two
+## What it is for
+
+Getting to know a codebase from its history: which files change most, who knows
+them, and what is tied together. It is nice to look at, but the lines are the
+point. A dashed line between two
 folders means the code there is tied together in a way the folder structure
 doesn't show.
 
 ## Use it
 
-Open `nakshatra.html` in a browser and choose **Open a repository**. You can also
-choose the folder where you keep all your projects and pick from the list.
+Open [the website](https://dhritidipta.github.io/nakshatra/) and choose **Open a repository**. You can also
+choose the folder where you keep all your projects and pick from the list. For a
+copy that works offline, download `nakshatra.html` from the
+[latest release](https://github.com/Dhritidipta/nakshatra/releases/latest).
 
 There is nothing to install, not even Git. The page reads the `.git` folder
-itself, and nothing leaves your device. Chrome and Edge are quickest, because
+itself, and nothing leaves your device: its security policy forbids the page to
+connect to anything. Chrome and Edge are quickest, because
 they read only the files they need. Other browsers list the whole folder first.
 
 On a phone, choose **Open a zip** and give it a zip of a repository, or of a
@@ -69,11 +78,14 @@ Needs Node 22 or later, and Git for the tests.
 ```
 npm install
 npm test
-npm run build    # rebuilds nakshatra.html from src/
+npm run build    # writes dist/index.html
 ```
 
-`nakshatra.html` is committed so the app opens without a build. CI fails if it is
-out of date.
+## Releases
+
+Every push to `main` runs the tests and updates the website. To release, raise the version in
+`package.json` in your change. When that reaches `main`, GitHub makes the release with
+its notes and download. A version that is already out is never replaced.
 
 ## Licence
 
