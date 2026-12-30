@@ -2,11 +2,12 @@ import { buildAtlas, partnersOf } from './atlas.js';
 import { layOut } from './chart/layout.js';
 import { renderPoster } from './chart/poster.js';
 import { createChartView } from './chart/view.js';
-import { describeFile, describePerson } from './details.js';
+import { describeFile, describeForgotten, describePerson } from './details.js';
 import { day, make, makeButton, plural } from './dom.js';
 import { findFindings } from './findings.js';
 import { findRepositories, fromFileList, fromHandle, fromZip } from './folder.js';
 import { openRepository } from './git/repository.js';
+import { filesNamedIn, likelyForgotten } from './forgotten.js';
 import { filesKnownBy } from './people.js';
 import { commitsWithin, PERIODS, periodsFor } from './period.js';
 import { createSample } from './sample.js';
@@ -62,6 +63,9 @@ function chartPeriod() {
   ].filter(Boolean).join(' ');
   $('search').value = '';
   $('matches').replaceChildren();
+  $('changed').value = '';
+  $('verdict').textContent = '';
+  $('forgotten').replaceChildren();
   chart.show(atlas, sky);
   clearChoice();
   showFindings();
@@ -141,6 +145,19 @@ function search() {
   $('matches').replaceChildren(...found.slice(0, MAX_MATCHES).map((file) => make('li', {}, makeButton(file.path, () => showFile(file)))));
   if (wanted && !found.length) $('matches').append(make('li', { text: 'No file has that in its path.' }));
   chart.choose(found);
+}
+
+/** Compares what is about to be committed with what usually changes together. */
+function checkForForgotten() {
+  const text = $('changed').value;
+  const changed = filesNamedIn(text, current.atlas);
+  const suggestions = likelyForgotten(current.atlas, changed);
+  $('forgotten').replaceChildren(...describeForgotten(suggestions, showFile));
+  $('verdict').textContent = !text.trim() ? ''
+    : !changed.length ? 'None of these lines is a file on this chart.'
+      : `${plural(changed.length, 'file')} recognised. ${suggestions.length ? 'Worth a look before you commit:' : 'Nothing seems to be missing.'}`;
+  clearChoice();
+  chart.choose(changed.length ? [...changed, ...suggestions.map(({ file }) => file)] : null);
 }
 
 function say(message, { problem = false } = {}) {
@@ -264,6 +281,7 @@ $('replay').addEventListener('click', toggleReplay);
 $('poster').addEventListener('click', savePoster);
 $('search').addEventListener('input', search);
 $('period').addEventListener('change', chartPeriod);
+$('changed').addEventListener('input', checkForForgotten);
 $('zoom-in').addEventListener('click', () => chart.zoomBy(1.6));
 $('zoom-out').addEventListener('click', () => chart.zoomBy(1 / 1.6));
 

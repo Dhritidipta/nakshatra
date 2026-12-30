@@ -35,6 +35,11 @@ ZIP" won't do. On a computer you can also drop a folder or a zip on the page.
   what is being worked on now.
 - Click a star for the file's latest commits, who made them, and the files that
   change with it.
+- **Did I forget a file?** takes what you are about to commit and names files that
+  changed in most of the commits that touched yours. It is a hint, not a verdict: on
+  two public projects it stayed quiet for about 85% of the commits, and when one file
+  was taken out of a commit, its first suggestion was that file about 3 times in 10.
+  `node tools/backtest.mjs ../your-project` tells you how it does on yours.
 - **Who knows what** lists the people. Click one to pick out the files they made
   at least half of the commits to: the things to ask them about.
 - **Replay history** runs the project from its first commit to its last.
@@ -66,6 +71,7 @@ files are ignored, because a reformat says nothing about coupling.
 | `src/git/renames.js` | Finds files that moved, edited or not |
 | `src/atlas.js` | Follows files through the history and counts shared commits |
 | `src/people.js` | Joins the addresses of one person and finds the files they know |
+| `src/forgotten.js` | Reads a pasted list of changes and names what usually goes with them |
 | `src/period.js` | Cuts the history to a stretch of time |
 | `src/details.js` | Writes what the panel says about a file or a person |
 | `src/chart/layout.js` | Packs folders into the disc and settles stars inside them |

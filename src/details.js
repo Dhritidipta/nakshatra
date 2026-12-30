@@ -1,5 +1,6 @@
 import { partnersOf } from './atlas.js';
 import { day, make, makeButton, plural } from './dom.js';
+import { nameOf } from './paths.js';
 import { authorsOf, filesKnownBy } from './people.js';
 
 const RECENT_COMMITS = 5;
@@ -43,6 +44,11 @@ function namesOf(file) {
 const describeCommit = ({ subject, author, time }) => make('li', {},
   make('span', { text: subject || 'No message' }),
   make('small', { text: `${author}, ${day(time)}` }));
+
+/** Files worth a look before committing, as list items. `suggestions` come from likelyForgotten(). */
+export const describeForgotten = (suggestions, onFile) => suggestions.map(({ file, because, together, of }) => make('li', {},
+  makeButton(file.path, () => onFile(file)),
+  make('small', { text: `Changed in ${together} of the ${plural(of, 'commit')} that touched ${nameOf(because.path)}` })));
 
 /** What the panel says about one person. */
 export function describePerson(atlas, person, onFile) {

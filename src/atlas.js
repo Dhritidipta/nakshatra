@@ -17,10 +17,12 @@ export const isGenerated = (file) => GENERATED.test(file.path);
 export function buildAtlas(commits, { isWhole = true } = {}) {
   const { people, byEmail } = findPeople(commits);
   const { files, filesInCommit } = followFiles(commits, byEmail);
+  const shared = countShared(files, filesInCommit);
   return {
     files,
     commits,
-    pairs: findPairs(files, filesInCommit),
+    shared,
+    pairs: findPairs(shared),
     people: people.filter((person) => !person.isBot),
     isWhole,
     from: Math.min(...commits.map((c) => c.time)),
@@ -78,8 +80,8 @@ function followFiles(commits, personByEmail) {
   return { files, filesInCommit };
 }
 
-/** Strength is the share of commits touching either file that touched both. */
-function findPairs(files, filesInCommit) {
+/** Every two files that changed together often enough to mean something: { a, b, together }. */
+function countShared(files, filesInCommit) {
   const indexOf = new Map(files.map((file, i) => [file, i]));
   const shared = new Map();
   for (const group of filesInCommit) {
@@ -95,14 +97,17 @@ function findPairs(files, filesInCommit) {
       }
     }
   }
-  const pairs = [];
-  for (const [key, together] of shared) {
-    if (together < MIN_SHARED_COMMITS) continue;
-    const [a, b] = [files[Math.floor(key / files.length)], files[key % files.length]];
-    const strength = together / (a.touches.length + b.touches.length - together);
-    if (strength >= MIN_STRENGTH) pairs.push({ a, b, together, strength });
-  }
-  return pairs.sort((x, y) => y.strength - x.strength || y.together - x.together);
+  return [...shared]
+    .filter(([, together]) => together >= MIN_SHARED_COMMITS)
+    .map(([key, together]) => ({ a: files[Math.floor(key / files.length)], b: files[key % files.length], together }));
+}
+
+/** Strength is the share of commits touching either file that touched both. */
+function findPairs(shared) {
+  return shared
+    .map((pair) => ({ ...pair, strength: pair.together / (pair.a.touches.length + pair.b.touches.length - pair.together) }))
+    .filter(({ strength }) => strength >= MIN_STRENGTH)
+    .sort((x, y) => y.strength - x.strength || y.together - x.together);
 }
 
 /** The strongest partners of one file, best first. */
