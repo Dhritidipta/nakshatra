@@ -25,6 +25,9 @@
       <p id="kind" class="kind"></p>
       <h1 id="title"></h1>
       <p id="summary"></p>
+      <label class="period">Chart
+        <select id="period"></select>
+      </label>
     </header>
 
     <div class="actions">
@@ -46,6 +49,18 @@
     <section id="detail" class="detail" aria-live="polite" hidden></section>
     <section id="findings" class="findings" aria-label="What to look for"></section>
 
+    <details class="legend">
+      <summary>Did I forget a file?</summary>
+      <label class="changed">Paste what you are about to commit: a list of files, a diff, or what <code>git status</code> says.
+        <textarea id="changed" rows="4" autocomplete="off" spellcheck="false"></textarea>
+      </label>
+      <p id="verdict" role="status"></p>
+      <ul id="forgotten" class="forgotten"></ul>
+    </details>
+    <details class="legend">
+      <summary>Who knows what</summary>
+      <ul id="people" class="people"></ul>
+    </details>
     <details class="legend">
       <summary>How to read the chart</summary>
       <dl>

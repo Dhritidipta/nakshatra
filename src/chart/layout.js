@@ -1,4 +1,4 @@
-import { folderOf } from '../atlas.js';
+import { folderOf } from '../paths.js';
 
 const MAX_STARS = 900;
 const MAX_CONSTELLATIONS = 16;

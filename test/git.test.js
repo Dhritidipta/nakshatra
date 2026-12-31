@@ -43,20 +43,21 @@ function commit(subject, day, zone = '+0530') {
 /** The same history as told by git, in the shape readHistory returns. */
 function historyFromGit() {
   const kinds = { A: 'added', M: 'modified', D: 'deleted' };
-  return git('log', '--no-merges', '--reverse', '--no-renames', '--root', '--name-status', '--format=%x01%H%x09%s')
+  return git('log', '--no-merges', '--reverse', '--find-renames=50%', '--root', '--name-status', '--format=%x01%H%x09%s')
     .split('\x01').slice(1).map((block) => {
       const [head, ...rows] = block.trim().split('\n').filter(Boolean);
       const [id, subject] = head.split('\t');
-      return { id, subject, changes: rows.map((row) => row.split('\t')).map(([k, path]) => `${kinds[k]} ${path}`).sort() };
+      const changes = rows.map((row) => row.split('\t'))
+        .map(([kind, path, movedTo]) => (movedTo ? `moved ${path} to ${movedTo}` : `${kinds[kind]} ${path}`));
+      return { id, subject, changes: changes.sort() };
     });
 }
 
 async function historyFromReader(options) {
   const repository = await openRepository(diskFolder());
   const { commits } = await repository.readHistory(options);
-  return commits.map(({ id, subject, changes }) => ({
-    id, subject, changes: changes.map((c) => `${c.kind} ${c.path}`).sort(),
-  }));
+  const describe = ({ kind, from, path }) => (from ? `moved ${from} to ${path}` : `${kind} ${path}`);
+  return commits.map(({ id, subject, changes }) => ({ id, subject, changes: changes.map(describe).sort() }));
 }
 
 before(() => {
@@ -83,6 +84,17 @@ before(() => {
   rmSync(join(root, 'src/pages'), { recursive: true });
   write('src/pages', 'a file where a folder was');
   commit('Swap a folder for a file', 14);
+  for (const name of ['orders', 'riders', 'menu']) write(`old/${name}/index.js`, longText());
+  write('old/empty.txt', '');
+  commit('Add things to move', 15);
+  for (const name of ['orders', 'riders']) {
+    const moved = readFileSync(join(root, `old/${name}/index.js`), 'utf8');
+    write(`server/${name}/index.js`, `// ${name}\n${moved.split('\n').slice(20).join('\n')}`);
+  }
+  write('server/kitchen.js', readFileSync(join(root, 'old/menu/index.js')));
+  write('server/unrelated.js', longText());
+  rmSync(join(root, 'old'), { recursive: true });
+  commit('Move, edit and rename at once', 16);
   git('update-index', '--chmod=+x', 'src/app/main.js');
   execFileSync('git', ['-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Only a mode change'], { cwd: root });
   git('config', 'core.quotepath', 'off');
@@ -131,6 +143,17 @@ test('reads a repository after gc, with deltas and packed refs', async () => {
   assert.match(git('count-objects', '-v'), /^count: 0$/m);
   assert.match(git('verify-pack', '-v', join('.git/objects/pack', readdirSync(join(root, '.git/objects/pack')).find((f) => f.endsWith('.idx')))), /chain length/);
   assert.deepEqual(await historyFromReader(), historyFromGit());
+});
+
+test('follows a file that moved and was edited in one commit', async () => {
+  const { changes } = (await historyFromReader()).find(({ subject }) => subject.startsWith('Move, edit'));
+  assert.deepEqual(changes, [
+    'added server/unrelated.js',
+    'deleted old/empty.txt',
+    'moved old/menu/index.js to server/kitchen.js',
+    'moved old/orders/index.js to server/orders/index.js',
+    'moved old/riders/index.js to server/riders/index.js',
+  ]);
 });
 
 test('stops at the limit and says so', async () => {

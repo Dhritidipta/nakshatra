@@ -31,15 +31,26 @@ On a phone, choose **Open a zip** and give it a zip of a repository, or of a
 folder with several. The `.git` folder has to be in it, so GitHub's "Download
 ZIP" won't do. On a computer you can also drop a folder or a zip on the page.
 
+- **Chart** the whole history, or only its last year, three months or month, to see
+  what is being worked on now.
+- Click a star for the file's latest commits, who made them, and the files that
+  change with it.
+- **Did I forget a file?** takes what you are about to commit and names files that
+  changed in most of the commits that touched yours. It is a hint, not a verdict: on
+  two public projects it stayed quiet for about 85% of the commits, and when one file
+  was taken out of a commit, its first suggestion was that file about 3 times in 10.
+  `node tools/backtest.mjs ../your-project` tells you how it does on yours.
+- **Who knows what** lists the people. Click one to pick out the files they made
+  at least half of the commits to: the things to ask them about.
 - **Replay history** runs the project from its first commit to its last.
 - **Save poster** makes a 2400 × 3000 image to print or share.
-- Scroll or pinch to zoom, drag to move, double-click to reset, click a star for details.
+- Scroll or pinch to zoom, drag to move, double-click to reset.
 
 ## What it points out
 
 | Finding | How it is decided |
 |---|---|
-| Brightest star | The file changed in the most commits |
+| Brightest star | The file changed in the most commits, lock files and lists of dependencies aside |
 | Bound across the sky | Files in different folders that change together, tests aside |
 | One keeper | Files with five or more commits, all by one person |
 | Long asleep | Files untouched for at least six months and half the project's life |
@@ -57,7 +68,12 @@ files are ignored, because a reformat says nothing about coupling.
 | `src/git/inflate.js` | Decompresses zlib data, synchronously |
 | `src/git/pack.js` | Reads packfiles: index lookup, deltas, delta chains |
 | `src/git/repository.js` | Walks the history and compares trees, skipping equal ones |
-| `src/atlas.js` | Follows files through renames and counts shared commits |
+| `src/git/renames.js` | Finds files that moved, edited or not |
+| `src/atlas.js` | Follows files through the history and counts shared commits |
+| `src/people.js` | Joins the addresses of one person and finds the files they know |
+| `src/forgotten.js` | Reads a pasted list of changes and names what usually goes with them |
+| `src/period.js` | Cuts the history to a stretch of time |
+| `src/details.js` | Writes what the panel says about a file or a person |
 | `src/chart/layout.js` | Packs folders into the disc and settles stars inside them |
 | `src/chart/draw.js` | Draws the chart, for the screen and the poster alike |
 
@@ -67,8 +83,11 @@ check that the reader reports exactly what `git log` does.
 ## Limits
 
 - The newest 4,000 commits and the 900 busiest files are charted.
-- Only exact renames are followed. A file moved and edited in one commit starts
-  again as a new star.
+- As in Git, a file that moved is followed when at least half of it stayed the
+  same. When a commit moves very many files at once, some start again as new
+  stars.
+- Addresses are joined into one person when they share a full name. A first name
+  alone is not enough, so one person can still be listed twice.
 - SHA-256 repositories, linked worktrees and partial clones can't be read.
 
 ## Develop

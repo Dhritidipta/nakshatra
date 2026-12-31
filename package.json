@@ -1,6 +1,6 @@
 {
   "name": "nakshatra",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Charts a Git repository as a night sky, in the browser, without uploading it.",
   "license": "MIT",
   "private": true,

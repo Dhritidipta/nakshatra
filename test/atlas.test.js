@@ -8,16 +8,17 @@ import { createSample } from '../src/sample.js';
 
 const DAY = 86400;
 
-/** "+a ~b -c" means a was added, b modified and c deleted. */
+/** "+a ~b -c >d=e" means a was added, b modified, c deleted and d moved to e. */
 function history(...rows) {
-  const kinds = { '+': 'added', '~': 'modified', '-': 'deleted' };
+  const kinds = { '+': 'added', '~': 'modified', '-': 'deleted', '>': 'moved' };
   return rows.map((row, i) => {
     const [changes, email = 'a@x', hour = 12] = Array.isArray(row) ? row : [row];
     return {
       id: String(i), author: email, email, time: 1e9 + i * DAY, hour, subject: '',
       changes: changes.split(' ').map((token) => {
-        const [path, id = `${path}@${i}`] = token.slice(1).split('=');
-        return { kind: kinds[token[0]], path, id };
+        const [first, second] = token.slice(1).split('=');
+        const [path, from] = second ? [second, first] : [first];
+        return { kind: kinds[token[0]], path, from, id: `${path}@${i}` };
       }),
     };
   });
@@ -33,9 +34,16 @@ test('counts touches, birth and death', () => {
 });
 
 test('a moved file keeps its history', () => {
-  const atlas = buildAtlas(history('+a=1', '-a=1 +lib/a=1', '~lib/a'));
+  const atlas = buildAtlas(history('+a', '>a=lib/a', '~lib/a'));
   assert.equal(atlas.files.length, 1);
   assert.deepEqual(fileAt(atlas, 'lib/a').touches, [0, 1, 2]);
+});
+
+test('a move seen from two branches is still one file', () => {
+  const atlas = buildAtlas(history('+a', '>a=lib/a', '>a=lib/a', '~lib/a'));
+  assert.equal(atlas.files.length, 1);
+  const both = buildAtlas(history('+a +lib/a', '>a=lib/a'));
+  assert.deepEqual(both.files.map(({ path, died }) => [path, died]).sort(), [['a', 1], ['lib/a', null]]);
 });
 
 test('a file that is deleted and later added again is a new star', () => {
